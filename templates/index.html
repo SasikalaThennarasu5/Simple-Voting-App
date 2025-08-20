@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+  <div class="col-md-6">
+    <!-- Candidate list -->
+    <div class="card shadow mb-3">
+      <div class="card-header">Candidates</div>
+      <div class="list-group list-group-flush">
+        {% for c in candidates %}
+          <button class="list-group-item list-group-item-action voteBtn" data-name="{{ c }}">{{ c }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Alert -->
+    <div id="alert" class="alert d-none"></div>
+
+    <!-- Results -->
+    <div class="card shadow">
+      <div class="card-header">Results</div>
+      <div class="card-body" id="results"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const alertBox = document.getElementById('alert');
+
+// Refresh results
+async function refresh() {
+  const res = await fetch('/api/results');
+  const data = await res.json();
+  const total = Object.values(data).reduce((a,b)=>a+b,0) || 1;
+
+  document.getElementById('results').innerHTML = Object.entries(data).map(([name,count])=>{
+    const pct = Math.round(100*count/total);
+    return `
+      <div class="mb-2">
+        <div class="d-flex justify-content-between"><strong>${name}</strong><span>${count}</span></div>
+        <div class="progress"><div class="progress-bar" style="width:${pct}%">${pct}%</div></div>
+      </div>`;
+  }).join('');
+}
+
+// Handle voting
+document.querySelectorAll('.voteBtn').forEach(btn => btn.addEventListener('click', async ()=>{
+  const name = btn.getAttribute('data-name');
+  const res = await fetch('/api/vote', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ name })
+  });
+
+  if(res.ok){
+    alertBox.className = 'alert alert-success';
+    alertBox.textContent = 'Vote recorded!';
+    alertBox.classList.remove('d-none');
+    refresh();
+  } else {
+    const data = await res.json();
+    alertBox.className = 'alert alert-warning';
+    alertBox.textContent = data.error || 'Error';
+    alertBox.classList.remove('d-none');
+  }
+}));
+
+// Initial load
+refresh();
+</script>
+{% endblock %}
